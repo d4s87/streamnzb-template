@@ -1,19 +1,19 @@
 # Vidhin sync report
 
-## Movies LQ Groups
+## Movies HD BluRay T2 Groups
 
-**Removed release-group tokens**
-- `- GHOSTS`
+**Added release-group tokens**
+- `+ SoLaR`
 
-## Shows LQ Groups
+## Movies UHD BluRay T2 Groups
 
-**Generated metadata changed**
-- `case_insensitive_group_overrides`: `null` → `["GHOSTS"]`
+**Added release-group tokens**
+- `+ SoLaR`
 
-Raw upstream regex changed, but the extracted release-group set did not.
+## Movies WEB T3 Groups
 
-**Local override: matched case-insensitively as a whole parsed group**
-- `GHOSTS`
+**Added release-group tokens**
+- `+ FIEND`
 
 ---
 Tracked StreamNZB Defines: **61**

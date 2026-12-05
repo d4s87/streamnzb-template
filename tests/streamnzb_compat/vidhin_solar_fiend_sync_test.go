@@ -188,6 +188,11 @@ func TestVidhinSolarFiendTrustedDefine(t *testing.T) {
 			tc{"anime show " + g.group, ranking.KindAnimeShow, webT2Series(g.res, g.source, "x265", g.group), false},
 		)
 	}
+	// The HD-only QOQ negative controls of the 4K guards are only meaningful if they are trusted,
+	// in the exact title shapes those controls use (the per-Define test pins that QOQ is HD-only).
+	for _, shape := range []struct{ res, source string }{{"2160p", "BluRay"}, {"2160p", "WEB-DL"}} {
+		cases = append(cases, tc{"movie " + qoqHDOnlyGroup + " " + shape.res + " " + shape.source, ranking.KindMovie, webT2Movie(shape.res, shape.source, "H265", qoqHDOnlyGroup), true})
+	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			if got := trusted(c.kind, c.title); got != c.want {
@@ -448,6 +453,13 @@ func TestVidhinSolarFiendUpscaleGuard(t *testing.T) {
 			// by TestVidhinSolarFiendReject4KBluRay.
 			if r, ok := webT2Apply(profile, webT2MovieReq, []hhwebCand{{title: movieAnchor}, {title: uhd}}, uhd); !ok || slices.Contains(r.Torrent.Rejections, diag.RuleRejectionPrefix+rule) {
 				t.Errorf("%q rejections=%v, want no %s rejection (exempt via Movies UHD BluRay T2 Groups)", uhd, r.Torrent.Rejections, rule)
+			}
+			// HD BluRay T2 is not UHD BluRay T2: a trusted HD-only group's 2160p BluRay (same shape
+			// as the SoLaR case, own pool) is still rejected by this rule, so the guard cannot be
+			// satisfied by the HD list in place of the UHD list.
+			qoqUHD := webT2Movie("2160p", "BluRay", "H265", qoqHDOnlyGroup)
+			if q, ok := webT2Apply(profile, webT2MovieReq, []hhwebCand{{title: movieAnchor}, {title: qoqUHD}}, qoqUHD); !ok || !solarFiendRejectedBy(q, rule) {
+				t.Errorf("trusted HD-only %q: fetch=%v rejections=%v, want %s", qoqUHD, q.Torrent.Fetch, q.Torrent.Rejections, rule)
 			}
 			// Trusted Movie group outside every listed UHD/WEB tier: still rejected, so the
 			// guard exempts its tier lists and not all trusted groups.

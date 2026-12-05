@@ -34,9 +34,19 @@ import (
 	"streamnzb/pkg/search/triage"
 )
 
+// Vendored memberships, one constant per Define so a sync that moves a group
+// in one list changes exactly one constant (TestVidhinSolarFiendDefineMembership
+// names which). solarGroup/fiendGroup name the groups where a test is about
+// content-kind scoping rather than one list. qoqHDOnlyGroup is a trusted Movie
+// group in HD BluRay T2 only (no UHD BluRay or WEB tier): the negative control
+// proving the 4K guards exempt their tier lists, not every trusted group.
 const (
-	solarGroup = "SoLaR"
-	fiendGroup = "FIEND"
+	solarHDT2Group  = "SoLaR" // Movies HD BluRay T2 Groups
+	solarUHDT2Group = "SoLaR" // Movies UHD BluRay T2 Groups
+	fiendWebT3Group = "FIEND" // Movies WEB T3 Groups
+	qoqHDOnlyGroup  = "QOQ"   // Movies HD BluRay T2 Groups only
+	solarGroup      = "SoLaR"
+	fiendGroup      = "FIEND"
 )
 
 var solarFiendTierName = regexp.MustCompile(`^(Movies|Shows|Anime).* T[0-9]+$`)
@@ -66,6 +76,48 @@ func solarFiendRejectedBy(r ranking.Result, rule string) bool {
 	return !r.Torrent.Fetch && strings.Contains(strings.Join(r.Torrent.Rejections, "|"), rule)
 }
 
+// TestVidhinSolarFiendDefineMembership pins the vendored memberships one
+// Define at a time. A failure here (after a reviewed sync moves a group) names
+// the exact list; update that constant and re-read the policy tests it feeds.
+func TestVidhinSolarFiendDefineMembership(t *testing.T) {
+	defines := loadDefineLibrary(t)
+	member := func(t *testing.T, define, title string) bool {
+		t.Helper()
+		probe := "probe: " + define
+		set, err := rules.Compile([]config.RuleConfig{{Name: probe, When: fmt.Sprintf("matched(%q)", define), Points: 1}}, defines...)
+		if err != nil {
+			t.Fatalf("compile %s probe: %v", define, err)
+		}
+		cand := triage.Candidate{Release: &release.Release{Title: title}}
+		env := rules.BuildEnv(cand, jhin.Parse(title), rules.Context{Kind: ranking.KindMovie})
+		return ruleMatched(set.Evaluate(env, ranking.KindMovie), probe)
+	}
+	cases := []struct {
+		define, group, res, source string
+		want                       bool
+	}{
+		{"Movies HD BluRay T2 Groups", solarHDT2Group, "1080p", "BluRay", true},
+		{"Movies UHD BluRay T2 Groups", solarUHDT2Group, "2160p", "BluRay", true},
+		{"Movies WEB T3 Groups", fiendWebT3Group, "2160p", "WEB-DL", true},
+		// qoqHDOnlyGroup must stay HD-only for the 4K-guard negative controls.
+		{"Movies HD BluRay T2 Groups", qoqHDOnlyGroup, "1080p", "BluRay", true},
+		{"Movies UHD BluRay T1 Groups", qoqHDOnlyGroup, "2160p", "BluRay", false},
+		{"Movies UHD BluRay T2 Groups", qoqHDOnlyGroup, "2160p", "BluRay", false},
+		{"Movies UHD BluRay T3 Groups", qoqHDOnlyGroup, "2160p", "BluRay", false},
+		{"Movies WEB T1 Groups", qoqHDOnlyGroup, "2160p", "WEB-DL", false},
+		{"Movies WEB T2 Groups", qoqHDOnlyGroup, "2160p", "WEB-DL", false},
+		{"Movies WEB T3 Groups", qoqHDOnlyGroup, "2160p", "WEB-DL", false},
+	}
+	for _, c := range cases {
+		t.Run(c.define+"/"+c.group, func(t *testing.T) {
+			title := webT2Movie(c.res, c.source, "x265", c.group)
+			if got := member(t, c.define, title); got != c.want {
+				t.Errorf("%q in %s = %v, want %v", c.group, c.define, got, c.want)
+			}
+		})
+	}
+}
+
 // TestVidhinSolarFiendTrustedDefine: SoLaR and FIEND are Trusted Release
 // Groups for Movies only, by whole case-insensitive group name -- checked on
 // the Define itself rather than inferred from a missing tier bonus.
@@ -93,9 +145,9 @@ func TestVidhinSolarFiendTrustedDefine(t *testing.T) {
 	}
 	var cases []tc
 	for _, g := range []struct{ group, res, source string }{
-		{solarGroup, "1080p", "BluRay"},
-		{solarGroup, "2160p", "BluRay"},
-		{fiendGroup, "2160p", "WEB-DL"},
+		{solarHDT2Group, "1080p", "BluRay"},
+		{solarUHDT2Group, "2160p", "BluRay"},
+		{fiendWebT3Group, "2160p", "WEB-DL"},
 	} {
 		cases = append(cases,
 			tc{"movie " + g.group + " " + g.res, ranking.KindMovie, webT2Movie(g.res, g.source, "x265", g.group), true},
@@ -132,12 +184,12 @@ func TestVidhinSolarFiendTierScore(t *testing.T) {
 		points int
 		pad    []hhwebCand // keeps the pool valid for 2160p BluRay (see UHD note)
 	}{
-		{"SoLaR HD BluRay T2", "1080p", "BluRay", solarGroup, "QOQ", "Movies HD BluRay T2", 300, nil},
+		{"SoLaR HD BluRay T2", "1080p", "BluRay", solarHDT2Group, qoqHDOnlyGroup, "Movies HD BluRay T2", 300, nil},
 		// "Reject bad 4K BluRay" is pool-wide: a 2160p remux keeps controls alive
 		// so rank can be compared; the remux itself is never the subject.
-		{"SoLaR UHD BluRay T2", "2160p", "BluRay", solarGroup, "HiDt", "Movies UHD BluRay T2", 300,
+		{"SoLaR UHD BluRay T2", "2160p", "BluRay", solarUHDT2Group, "HiDt", "Movies UHD BluRay T2", 300,
 			[]hhwebCand{{title: "Example.Movie.2020.2160p.BluRay.REMUX-ANCHOR"}}},
-		{"FIEND WEB T3", "1080p", "AMZN.WEB-DL", fiendGroup, "BLOOM", "Movies WEB T3", 100, nil},
+		{"FIEND WEB T3", "1080p", "AMZN.WEB-DL", fiendWebT3Group, "BLOOM", "Movies WEB T3", 100, nil},
 	}
 
 	for variant, profile := range webT2Profiles(t) {
@@ -186,7 +238,7 @@ func TestVidhinSolarFiendTierScore(t *testing.T) {
 					title(tc.group + "2"),
 					webT2Movie(tc.res, tc.source, "H264", "GRP"),
 				}
-				if tc.group == solarGroup {
+				if strings.HasPrefix(tc.name, "SoLaR") {
 					negatives = append(negatives,
 						fmt.Sprintf("Solar.Opposites.2020.%s.%s.DDP5.1.H264-GRP", tc.res, tc.source),
 						fmt.Sprintf("Example.Solar.Movie.2020.%s.%s.DDP5.1.H264-GRP", tc.res, tc.source),
@@ -225,9 +277,9 @@ func TestVidhinSolarFiendTierFamilyAndKindScoping(t *testing.T) {
 		{"SoLaR 1080p WEB-DL has no tier", webT2MovieReq, nil, webT2Movie("1080p", "AMZN.WEB-DL", "H264", solarGroup), ""},
 		{"SoLaR 2160p WEB-DL has no tier", webT2MovieReq, nil, webT2Movie("2160p", "AMZN.WEB-DL", "H264", solarGroup), ""},
 		{"SoLaR 1080p remux has no tier", webT2MovieReq, nil, webT2Movie("1080p", "BluRay.REMUX", "AVC", solarGroup), ""},
-		{"SoLaR 720p BluRay is HD T2", webT2MovieReq, nil, webT2Movie("720p", "BluRay", "H264", solarGroup), "Movies HD BluRay T2"},
+		{"SoLaR 720p BluRay is HD T2", webT2MovieReq, nil, webT2Movie("720p", "BluRay", "H264", solarHDT2Group), "Movies HD BluRay T2"},
 		{"FIEND 1080p BluRay has no tier", webT2MovieReq, nil, webT2Movie("1080p", "BluRay", "H264", fiendGroup), ""},
-		{"FIEND 2160p WEB-DL is WEB T3", webT2MovieReq, nil, webT2Movie("2160p", "AMZN.WEB-DL", "H265", fiendGroup), "Movies WEB T3"},
+		{"FIEND 2160p WEB-DL is WEB T3", webT2MovieReq, nil, webT2Movie("2160p", "AMZN.WEB-DL", "H265", fiendWebT3Group), "Movies WEB T3"},
 		{"FIEND 1080p WEBRip has no tier", webT2MovieReq, nil, webT2Movie("1080p", "WEBRip", "H264", fiendGroup), ""},
 		{"FIEND 2160p BluRay has no tier", webT2MovieReq, []hhwebCand{anchor2160Remux}, webT2Movie("2160p", "BluRay", "H265", fiendGroup), ""},
 		{"Series SoLaR 1080p BluRay has no tier", webT2SeriesReq, nil, webT2Series("1080p", "BluRay", "H264", solarGroup), ""},
@@ -271,11 +323,11 @@ func TestVidhinSolarFiendReject4KBluRay(t *testing.T) {
 				}
 				return r
 			}
-			solar := webT2Movie("2160p", "BluRay", "H265", solarGroup)
+			solar := webT2Movie("2160p", "BluRay", "H265", solarUHDT2Group)
 			if r := apply(solar); !r.Torrent.Fetch {
 				t.Errorf("%q rejected %v, want exempt via Movies UHD BluRay T2 Groups", solar, r.Torrent.Rejections)
 			}
-			for _, group := range []string{"ZZZCONTROL", fiendGroup} {
+			for _, group := range []string{"ZZZCONTROL", fiendGroup, qoqHDOnlyGroup} {
 				title := webT2Movie("2160p", "BluRay", "H265", group)
 				if r := apply(title); !solarFiendRejectedBy(r, rule) {
 					t.Errorf("%q: fetch=%v rejections=%v, want %s", title, r.Torrent.Fetch, r.Torrent.Rejections, rule)
@@ -351,7 +403,13 @@ func TestVidhinSolarFiendUpscaleGuard(t *testing.T) {
 			if !ok || !solarFiendRejectedBy(c, rule) {
 				t.Fatalf("control %q: fetch=%v rejections=%v, want %s (fixture would not exercise the rule)", control, c.Torrent.Fetch, c.Torrent.Rejections, rule)
 			}
-			fiend := movie(fiendGroup)
+			// Trusted Movie group outside every listed UHD/WEB tier: still rejected, so the
+			// guard exempts its tier lists and not all trusted groups.
+			qoq := movie(qoqHDOnlyGroup)
+			if q, ok := webT2Apply(profile, webT2MovieReq, []hhwebCand{{title: movieAnchor}, {title: qoq}}, qoq); !ok || !solarFiendRejectedBy(q, rule) {
+				t.Errorf("trusted HD-only %q: fetch=%v rejections=%v, want %s", qoq, q.Torrent.Fetch, q.Torrent.Rejections, rule)
+			}
+			fiend := movie(fiendWebT3Group)
 			if r, ok := webT2Apply(profile, webT2MovieReq, []hhwebCand{{title: movieAnchor}, {title: fiend}}, fiend); !ok || !r.Torrent.Fetch {
 				t.Errorf("%q rejected %v, want exempt via Movies WEB T3 Groups", fiend, r.Torrent.Rejections)
 			}
@@ -370,8 +428,8 @@ func TestVidhinSolarFiendAdaptiveHDx265(t *testing.T) {
 	const rule = "Adaptive HD x265"
 	for variant, profile := range webT2Profiles(t) {
 		t.Run(variant+"/Movie", func(t *testing.T) {
-			pool := solarFiendUnknownPool(func(i int) string { return webT2Movie("1080p", "BluRay", "H264", fmt.Sprintf("PEER%d", i)) })
-			title := webT2Movie("1080p", "BluRay", "x265", solarGroup)
+			pool := solarFiendUnknownPool(func(i int) string { return webT2Movie("1080p", "WEB-DL", "H264", fmt.Sprintf("PEER%d", i)) })
+			title := webT2Movie("1080p", "BluRay", "x265", solarHDT2Group)
 			control := webT2Movie("1080p", "BluRay", "x265", "ZZZCONTROL")
 			pool = append(pool, hhwebCand{title: title}, hhwebCand{title: control})
 
@@ -385,7 +443,7 @@ func TestVidhinSolarFiendAdaptiveHDx265(t *testing.T) {
 		})
 
 		t.Run(variant+"/Series not exempt", func(t *testing.T) {
-			pool := solarFiendUnknownPool(func(i int) string { return webT2Series("1080p", "BluRay", "H264", fmt.Sprintf("PEER%d", i)) })
+			pool := solarFiendUnknownPool(func(i int) string { return webT2Series("1080p", "WEB-DL", "H264", fmt.Sprintf("PEER%d", i)) })
 			title := webT2Series("1080p", "BluRay", "x265", solarGroup)
 			pool = append(pool, hhwebCand{title: title})
 			if r, ok := webT2Apply(profile, webT2SeriesReq, pool, title); !ok || !solarFiendRejectedBy(r, rule) {

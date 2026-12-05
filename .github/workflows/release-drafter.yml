@@ -1,17 +1,13 @@
 name: Update draft release
 
+# The draft is rebuilt from merged PRs, so a push to main is enough. There is
+# no pull_request_target trigger: it needs an Actions event-policy exception and
+# adds nothing here. After editing the labels or title of an already-merged PR,
+# refresh the draft with: gh workflow run release-drafter.yml --ref main
 on:
   push:
     branches:
       - main
-  pull_request_target:
-    types:
-      - opened
-      - reopened
-      - synchronize
-      - labeled
-      - unlabeled
-      - closed
   workflow_dispatch:
 
 permissions:

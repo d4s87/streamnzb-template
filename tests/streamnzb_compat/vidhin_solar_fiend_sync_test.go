@@ -62,6 +62,30 @@ func solarFiendTierPayouts(r ranking.Result) map[string]int {
 	return out
 }
 
+// solarFiendProfiles compiles each exact published payload with its own preset,
+// scoring map and rules (webT2Profiles hardcodes the preset and drops scoring)
+// against the real Define Library.
+func solarFiendProfiles(t *testing.T) map[string]*ranking.Profile {
+	t.Helper()
+	defines := loadDefineLibrary(t)
+	out := map[string]*ranking.Profile{}
+	for name, path := range map[string]string{"samsung": "../../profile.txt", "neutral": "../../profile-neutral.txt"} {
+		payload := loadProfilePayload(t, path, name)
+		if payload.Preset == "" || len(payload.Scoring) == 0 {
+			t.Fatalf("%s published profile has no preset/scoring map; fixtures would not match production", name)
+		}
+		profile, err := ranking.Compile(
+			config.FilterProfileConfig{Name: "vidhin-solar-fiend-sync-" + name, Preset: payload.Preset, Scoring: payload.Scoring, Rules: payload.Rules},
+			defines...,
+		)
+		if err != nil {
+			t.Fatalf("compile %s published profile: %v", name, err)
+		}
+		out[name] = profile
+	}
+	return out
+}
+
 // solarFiendKept applies the pool and requires title to be kept.
 func solarFiendKept(t *testing.T, variant string, profile *ranking.Profile, req ranking.Request, pool []hhwebCand, title string) ranking.Result {
 	t.Helper()
@@ -192,7 +216,7 @@ func TestVidhinSolarFiendTierScore(t *testing.T) {
 		{"FIEND WEB T3", "1080p", "AMZN.WEB-DL", fiendWebT3Group, "BLOOM", "Movies WEB T3", 100, nil},
 	}
 
-	for variant, profile := range webT2Profiles(t) {
+	for variant, profile := range solarFiendProfiles(t) {
 		for _, tc := range cases {
 			t.Run(variant+"/"+tc.name, func(t *testing.T) {
 				title := func(group string) string { return webT2Movie(tc.res, tc.source, "H264", group) }
@@ -263,7 +287,8 @@ func TestVidhinSolarFiendTierScore(t *testing.T) {
 
 // TestVidhinSolarFiendTierFamilyAndKindScoping: each group earns only its own
 // tier family and only for Movies. Wrong source/resolution shapes, remuxes
-// and Series/Anime requests carry no tier payout at all.
+// and Series requests carry no tier payout at all (Anime kinds are covered by
+// the Trusted Define test).
 func TestVidhinSolarFiendTierFamilyAndKindScoping(t *testing.T) {
 	anchor2160Remux := hhwebCand{title: "Example.Movie.2020.2160p.BluRay.REMUX-ANCHOR"}
 	cases := []struct {
@@ -286,7 +311,7 @@ func TestVidhinSolarFiendTierFamilyAndKindScoping(t *testing.T) {
 		{"Series SoLaR 2160p BluRay has no tier", webT2SeriesReq, []hhwebCand{anchor2160Remux}, webT2Series("2160p", "BluRay", "H265", solarGroup), ""},
 		{"Series FIEND WEB-DL has no tier", webT2SeriesReq, nil, webT2Series("1080p", "AMZN.WEB-DL", "H264", fiendGroup), ""},
 	}
-	for variant, profile := range webT2Profiles(t) {
+	for variant, profile := range solarFiendProfiles(t) {
 		for _, tc := range cases {
 			t.Run(variant+"/"+tc.name, func(t *testing.T) {
 				pool := append(append([]hhwebCand{}, tc.pool...), hhwebCand{title: tc.title})
@@ -314,7 +339,7 @@ func TestVidhinSolarFiendTierFamilyAndKindScoping(t *testing.T) {
 // so each subject runs in its own pool.
 func TestVidhinSolarFiendReject4KBluRay(t *testing.T) {
 	const rule = "Reject bad 4K BluRay"
-	for variant, profile := range webT2Profiles(t) {
+	for variant, profile := range solarFiendProfiles(t) {
 		t.Run(variant, func(t *testing.T) {
 			apply := func(title string) ranking.Result {
 				r, ok := webT2Apply(profile, webT2MovieReq, []hhwebCand{{title: title}}, title)
@@ -356,7 +381,7 @@ func TestVidhinSolarFiendUnknownResolution(t *testing.T) {
 	peers := func(i int) string { return fmt.Sprintf("Example.Movie.2020.1080p.WEB-DL.H264-PEER%d", i) }
 	seriesPeers := func(i int) string { return fmt.Sprintf("Example.Show.S01E01.1080p.WEB-DL.H264-PEER%d", i) }
 
-	for variant, profile := range webT2Profiles(t) {
+	for variant, profile := range solarFiendProfiles(t) {
 		for _, group := range []string{solarGroup, fiendGroup} {
 			t.Run(variant+"/Movie "+group, func(t *testing.T) {
 				title := "Example.Movie.2020-" + group
@@ -393,7 +418,7 @@ func TestVidhinSolarFiendUpscaleGuard(t *testing.T) {
 	const rule = "Reject suspicious 4K upscale"
 	movieAnchor := "Example.Movie.2020.1080p.BluRay.REMUX-ANCHOR"
 	seriesAnchor := "Example.Show.S01E01.1080p.BluRay.REMUX-ANCHOR"
-	for variant, profile := range webT2Profiles(t) {
+	for variant, profile := range solarFiendProfiles(t) {
 		t.Run(variant, func(t *testing.T) {
 			movie := func(group string) string { return webT2Movie("2160p", "WEB-DL", "H265", group) }
 			series := webT2Series("2160p", "WEB-DL", "H265", fiendGroup)
@@ -426,7 +451,7 @@ func TestVidhinSolarFiendUpscaleGuard(t *testing.T) {
 // because SoLaR is not trusted there.
 func TestVidhinSolarFiendAdaptiveHDx265(t *testing.T) {
 	const rule = "Adaptive HD x265"
-	for variant, profile := range webT2Profiles(t) {
+	for variant, profile := range solarFiendProfiles(t) {
 		t.Run(variant+"/Movie", func(t *testing.T) {
 			pool := solarFiendUnknownPool(func(i int) string { return webT2Movie("1080p", "WEB-DL", "H264", fmt.Sprintf("PEER%d", i)) })
 			title := webT2Movie("1080p", "BluRay", "x265", solarHDT2Group)

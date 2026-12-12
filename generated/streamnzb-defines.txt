@@ -43,7 +43,7 @@ Movies Obfuscated: define if releaseName matches "(?i)-4P\b|-4Planet\b|-AsReques
 Movies Remux T1 Groups [movie]: define if group matches "(?i)^(3L|ATELiER|BiZKiT|BLURANiUM|BMF|CiNEPHiLES|FraMeSToR|PiRAMiDHEAD|PmP|WiLDCAT|ZQ)$"
 Movies Remux T2 Groups [movie]: define if group matches "(?i)^(NCmt|playBD|SiCFoI|SURFINBIRD|TEPES)$"
 Movies Remux T3 Groups [movie]: define if group matches "(?i)^(12GaugeShotgun|decibeL|EPSiLON|HiFi|iFT|KRaLiMaRKo|NTb|PTP|SumVision|TOA|TRiToN)$"
-Movies UHD BluRay T1 Groups [movie]: define if group matches "(?i)^(CtrlHD|DON|MainFrame|W4NK3R)$"
+Movies UHD BluRay T1 Groups [movie]: define if group matches "(?i)^(ATELiER|CtrlHD|DON|MainFrame|W4NK3R)$"
 Movies UHD BluRay T2 Groups [movie]: define if group matches "(?i)^(HiDt|HQMUX|RandomBytes|SoLaR)$"
 Movies UHD BluRay T3 Groups [movie]: define if group matches "(?i)^(BHDStudio|hallowed|HONE|PTer|SPHD|WEBDV)$"
 Movies WEB T1 Groups [movie]: define if group matches "(?i)^(ABBIE|AJP69|APEX|BLUTONiUM|BYNDR|CMRG|CRFW|CRUD|FLUX|GNOME|HONE|KiNGS|Kitsune|MADSKY|NOSiViD|NTb|NTG|PAXA|PEXA|RAWR|SiC|TEPES|TheFarm|TOMMY|XEPA|ZoroSenpai)$"

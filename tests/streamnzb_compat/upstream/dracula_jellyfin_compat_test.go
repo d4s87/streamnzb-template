@@ -2,8 +2,10 @@ package stremio
 
 // Regression tests for the DraCuLa Jellyfin formatter (formatter-jellyfin.txt).
 //
-// StreamNZB's Jellyfin endpoint renders only the result NAME template, flattens
-// it to one line and labels a media source with it. These tests render the
+// From StreamNZB v6.6.0 the Jellyfin endpoint labels a media source with the
+// rendered result name template, then the description template, on separate
+// lines, without flattening. DraCuLa Jellyfin keeps its description empty and its
+// name on one line, so the label is the name. These tests render the
 // formatter through the real pinned engine: exact expected labels for direct
 // FormatContext fixtures, structural invariants over those fixtures and a seeded
 // random sweep, and real ranking-pipeline pools (production profile and Define
@@ -36,7 +38,7 @@ import (
 )
 
 const (
-	// The formatter's own ceiling; StreamNZB itself would cut at 160 runes.
+	// The formatter's own ceiling for a compact one-line name.
 	draculaJellyfinBudget = 72
 
 	// The production star expression, which the Jellyfin formatter must contain unchanged.
@@ -62,12 +64,14 @@ func draculaReadFormatterFile(t *testing.T, path string) draculaFormatterPayload
 	return p
 }
 
-// draculaJellyfinLabel renders a name template and flattens it as StreamNZB does
-// for a Jellyfin media-source label. A fallback to the built-in format fails the test.
+// draculaJellyfinLabel renders a name template. StreamNZB v6.6.0 no longer
+// flattens it: a Jellyfin media-source label is the rendered name template, then
+// the description, on separate lines, so the label is the raw name. A fallback to
+// the built-in format fails the test.
 func draculaJellyfinLabel(t *testing.T, tpl string, ctx FormatContext) (raw, label string) {
 	t.Helper()
 	raw = renderDraculaFormatter(t, tpl, ctx)
-	return raw, singleLineLabel(raw)
+	return raw, raw
 }
 
 // draculaJellyfinInvariants returns what must hold for every rendering, whatever

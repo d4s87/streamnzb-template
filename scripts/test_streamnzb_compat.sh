@@ -3,7 +3,7 @@
 set -u
 
 STREAMNZB_REPO="https://github.com/Gaisberg/streamnzb.git"
-STREAMNZB_REF="${STREAMNZB_REF:-63a37b614db9246cd65aec08e42b93a91e9068d0}"
+STREAMNZB_REF="${STREAMNZB_REF:-43bd157da05e0b53742121af8d8d8cd6e71a9406}"
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 CHECKOUT="${ROOT}/.streamnzb-compat"

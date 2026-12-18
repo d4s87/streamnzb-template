@@ -10,7 +10,7 @@ supported by the current DraCuLa formatter.
 Current tested baseline, the exact engine revision that repository CI pins on
 `main` (it may not yet be part of a published DraCuLa release):
 
-- StreamNZB 6.5.0 (commit `63a37b614db9246cd65aec08e42b93a91e9068d0`)
+- StreamNZB 6.6.0 (commit `43bd157da05e0b53742121af8d8d8cd6e71a9406`)
 - Jhin 0.8.0
 - StreamNZB profile payload schema v2
 
@@ -18,6 +18,25 @@ Published release compatibility: each published DraCuLa release lists the
 baseline it was validated against in the Compatibility section of its release
 notes. That baseline can be older than the current tested baseline until the
 next release ships.
+
+The move from StreamNZB 6.5.0 to 6.6.0 is a **compatibility pin update
+only**; the minimum supported version stays 6.4.0. Jhin stays at 0.8.0.
+`v6.5.0...v6.6.0` changes nothing in `pkg/search/rules`,
+`pkg/search/ranking` or `pkg/search/triage`. In `pkg/release` and
+`pkg/search/parser` it only adds fields (`MediaCaps.Title`,
+`EpisodeTarget.File`) and widens the private-release-URL check, so
+parsing, rule evaluation, aggregates and native scores are unchanged. The
+one change that touches DraCuLa is how the Jellyfin endpoint labels a media
+source (upstream `Gaisberg/streamnzb#445`); see
+[Jellyfin formatter](#jellyfin-formatter). The compatibility harness
+(`dracula_formatter_compat_test.go`, `dracula_jellyfin_compat_test.go`) now
+expects the rendered name unflattened, because StreamNZB 6.6.0 removed
+`singleLineLabel`; every existing assertion, including the production
+rendering checks, is kept. The full harness passes against the exact tagged
+v6.6.0 source. Published profiles, formatters and the Define Library are
+byte-identical and `tests/streamnzb_compat/go.mod`/`go.sum` are unchanged.
+This was tested against the engine source and harness only; rendering in an
+actual Jellyfin client was not verified.
 
 The move from StreamNZB 6.4.0 to 6.5.0 is a **compatibility pin update
 only**; the minimum supported version stays 6.4.0. Jhin stays at 0.8.0.
@@ -219,13 +238,15 @@ Known upstream limitation: StreamNZB's formatter-facing language normalization c
 
 ### Jellyfin formatter
 
-`formatter-jellyfin.txt` ("DraCuLa Jellyfin") is an optional third formatter for StreamNZB's Jellyfin endpoint, built by the unchanged `scripts/build_formatter.py` from `tests/streamnzb_compat/formatter-jellyfin.source.json`. Behavior it relies on, read in the pinned v6.5.0 source and exercised against both v6.4.0 (`56fbe4914a08c2fc0960b3fce63c923fc24d8ee7`) and v6.5.0 (`63a37b614db9246cd65aec08e42b93a91e9068d0`):
+`formatter-jellyfin.txt` ("DraCuLa Jellyfin") is an optional third formatter for StreamNZB's Jellyfin endpoint, built by the unchanged `scripts/build_formatter.py` from `tests/streamnzb_compat/formatter-jellyfin.source.json`. How StreamNZB builds the Jellyfin media-source label depends on its version. Read in the pinned sources and exercised against v6.4.0 (`56fbe4914a08c2fc0960b3fce63c923fc24d8ee7`), v6.5.0 (`63a37b614db9246cd65aec08e42b93a91e9068d0`) and v6.6.0 (`43bd157da05e0b53742121af8d8d8cd6e71a9406`):
 
-- Only `result_name_template` reaches Jellyfin. `playlistViewOf` renders the name half; the description template is never rendered for Jellyfin.
-- The rendered name is flattened by `singleLineLabel`: lines are split on `\n` and `\r`, trimmed, blank lines dropped and the rest joined with ` · `, then StreamNZB cuts the label at 160 runes (`maxSourceLabelRunes`) without warning or ellipsis. The result becomes `MediaSourceInfo.Name`, which is what a client's version picker shows; a failed or empty render falls back to the raw release title.
+- **v6.4.0 and v6.5.0:** only `result_name_template` reaches Jellyfin; the description template is never rendered for it. The rendered name is flattened by `singleLineLabel`: lines are split on `\n` and `\r`, trimmed, blank lines dropped and the rest joined with ` · `, then StreamNZB cuts the label at 160 runes (`maxSourceLabelRunes`) without warning or ellipsis.
+- **v6.6.0 (`Gaisberg/streamnzb#445`):** `singleLineLabel` and the 160-rune cap are gone. `playlistViewOf` renders the name template and the description template and joins them with one newline, trimmed, so the label is the name, then the description, on separate lines. Each template is normalized as for Stremio (blank lines and trailing spaces dropped, remaining line breaks kept) and capped at 1000 characters. Jellyfin never fills in the built-in description for a half left empty. How a client draws a multi-line label is up to the client.
+- In every version the label becomes `MediaSourceInfo.Name`, which is what a client's version picker shows; a failed or empty render falls back to the raw release title.
+- **Consequence under v6.6.0:** a stream bound to the standard or debug formatter, which both have a non-empty description, gets a multiline label (name, newline, description) in Jellyfin. DraCuLa Jellyfin keeps an empty description and a single-line name, so its label is still one line. DraCuLa Jellyfin is the recommended compact option for Jellyfin; no DraCuLa formatter is technically required for the endpoint to work.
 - Formatter selection is `stream.FormatProfileName`, one per stream. A Jellyfin login is a stream, so StreamNZB 6.4.0 and 6.5.0 cannot choose a formatter by client; DraCuLa does not try to.
 
-The formatter therefore emits one line, budgets its own length to **72 code points** (Unicode code points, not display width) and never depends on the 160-rune cut. The essential head (`[LIB] [PACK] resolution quality HDR`, plus the production star fragment) is length-capped (resolution 5, quality 9 and HDR 20 characters before an ellipsis, so values from Jhin's closed vocabularies are never cut), and size, audio, languages, codec and group are appended in that order only while they fit; a field that does not fit is dropped and later, shorter fields are still tried. The release group is the one free-text field: its middle dots (the field delimiter, as in a bracketed `Sub Group · X` or a leading `·········Team` run), line breaks, Unicode line and paragraph separators and the measured-language mark `✓` become spaces (the parser does emit groups such as `EN✓`, so only the language field can ever show the mark), it is trimmed, and it is cut at 12 characters with an ellipsis, so a group cannot add a delimiter or a second line, and a blank group renders nothing. Different releases may still produce identical labels; the formatter does not mark the group to make labels uniquely decodable. Its description is empty: StreamNZB accepts that, builds a name-only format and uses the built-in description where one is rendered. It uses no tier, SeaDex or classification logic (no `.MatchedRules`), and its star expression is the production one, unchanged.
+The formatter therefore emits one line, budgets its own length to **72 code points** (Unicode code points, not display width) and depends neither on v6.4.0/v6.5.0 flattening and the 160-rune cut nor on how a client draws a multi-line label. The essential head (`[LIB] [PACK] resolution quality HDR`, plus the production star fragment) is length-capped (resolution 5, quality 9 and HDR 20 characters before an ellipsis, so values from Jhin's closed vocabularies are never cut), and size, audio, languages, codec and group are appended in that order only while they fit; a field that does not fit is dropped and later, shorter fields are still tried. The release group is the one free-text field: its middle dots (the field delimiter, as in a bracketed `Sub Group · X` or a leading `·········Team` run), line breaks, Unicode line and paragraph separators and the measured-language mark `✓` become spaces (the parser does emit groups such as `EN✓`, so only the language field can ever show the mark), it is trimmed, and it is cut at 12 characters with an ellipsis, so a group cannot add a delimiter or a second line, and a blank group renders nothing. Different releases may still produce identical labels; the formatter does not mark the group to make labels uniquely decodable. Its description is empty: StreamNZB accepts that and builds a name-only format; Stremio uses the built-in description where one is rendered, and Jellyfin never does under v6.6.0. It uses no tier, SeaDex or classification logic (no `.MatchedRules`), and its star expression is the production one, unchanged.
 
 Metadata semantics match the normal formatter. `✓` follows the same condition (`.LanguageSource == "measured"` and every language in `.Languages`, including any hidden behind the `+N` overflow, present in `.Probed.AudioLanguages`), so no mark only means the full list was not shown to be measured; `DUAL` is `.DualAudio`, the release name's claim (present in `FormatContext` on both versions); HDR tokens are listed, never interpreted; `PACK` is `.Seasons` or `.Complete` without `.Episode`/`.Episodes`, so Anime batches whose names carry neither are not marked. Sizes use decimal units in three ranges: below 1 GB StreamNZB's own `size` helper (`450 MB`), from 1 GB to below 9.95 GB one decimal, rounded once to 0.1 GB, and from 9.95 GB whole GB, rounded once to the nearest, so 9.95 GB reads `10 GB`.
 

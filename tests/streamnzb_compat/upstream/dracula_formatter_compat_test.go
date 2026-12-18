@@ -803,7 +803,7 @@ func draculaPlaylistLabels(t *testing.T, nameTemplate string, cands []triage.Can
 		if labels[i] == "" {
 			t.Fatalf("%s: production playlist label fell back to the release title", entry.Title)
 		}
-		if want := singleLineLabel(renderDraculaFormatter(t, nameTemplate, ctxs[i])); labels[i] != want {
+		if want := renderDraculaFormatter(t, nameTemplate, ctxs[i]); labels[i] != want {
 			t.Errorf("%s: production aggregation renders %q, helper context renders %q", entry.Title, labels[i], want)
 		}
 	}

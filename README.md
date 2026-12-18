@@ -3,7 +3,7 @@
 DraCuLa's custom filtering, scoring, Define Library and formatter template for [StreamNZB](https://github.com/Gaisberg/streamnzb).
 
 **Current version: 6.5.1**  
-**Compatibility: StreamNZB 6.5.0 / Jhin 0.8.0**
+**Compatibility: StreamNZB 6.6.0 / Jhin 0.8.0**
 
 The compatibility line is the StreamNZB revision tested on `main`. Each release's notes list the baseline that release was validated against; see [Supported baseline](docs/COMPATIBILITY.md#supported-baseline).
 
@@ -159,7 +159,7 @@ A third, optional formatter is published for people who watch through StreamNZB'
 
 **[formatter-jellyfin.txt](https://github.com/d4s87/streamnzb-template/blob/main/formatter-jellyfin.txt)** · **[Raw Jellyfin formatter](https://raw.githubusercontent.com/d4s87/streamnzb-template/main/formatter-jellyfin.txt)**
 
-Jellyfin only receives a formatter's **name**: StreamNZB labels each release in the client's version picker with the rendered name, flattened to one line. The normal formatter keeps its name short (`4K 〈ʀᴇᴍᴜx〉 ★★★`) and puts size, audio, HDR and group in the description, which Jellyfin never receives, so different releases can look identical in a picker. DraCuLa Jellyfin puts the information that tells releases apart into the name:
+StreamNZB labels each release in the Jellyfin client's version picker with the stream's formatter, and what it uses depends on the StreamNZB version. Up to 6.5.0 only the formatter's **name** is used, flattened to one line. From 6.6.0 the label is the rendered name followed by the rendered description on separate lines, so the normal and debug formatters give multiline labels, and how a client draws them is up to the client. The normal formatter keeps its name short (`4K 〈ʀᴇᴍᴜx〉 ★★★`) and puts size, audio, HDR and group in the description, so on 6.5.0 and older different releases can look identical in a picker. DraCuLa Jellyfin is the recommended compact option: it puts the information that tells releases apart into a single-line name and leaves the description empty, so its label is the same on every supported version. It is optional; any formatter works with the Jellyfin endpoint. Its name carries:
 
 - `4K REMUX DV+HDR ★★★★ · 68 GB · Atmos TrueHD 7.1 · EN · HEVC 10bit`
 - `PACK 4K WEB-DL DV+HDR ★★★★ · 94 GB · DD+ 5.1 · EN · HEVC · NTb`
@@ -180,7 +180,7 @@ Fields appear in this order: `LIB` (Library result) and `PACK` (season pack or c
 1. Import it like the normal formatter: **Settings → Formatting**, then paste the code or the raw URL above (a linked import can be refreshed later).
 2. Bind it on the **Streams** page by choosing it as the stream's **Format profile**.
 3. Formatter selection is **per stream, not per client**. StreamNZB does not pick a formatter because a request came from Jellyfin. If you only use Jellyfin, bind it to your existing stream. If you want the normal formatter in Stremio and this one in Jellyfin, create a separate stream for Jellyfin: a Jellyfin login *is* a stream (the username is the stream name), so a separate stream also has its own Jellyfin login, watch progress and favourites.
-4. The formatter has an empty description, because Jellyfin does not use it; StreamNZB falls back to its built-in description wherever one is shown, such as Stremio. It is not intended for a stream you read in Stremio.
+4. The formatter has an empty description so the Jellyfin label stays the compact single-line name on every supported StreamNZB version (6.6.0 would otherwise append the description on a second line); StreamNZB falls back to its built-in description wherever one is shown, such as Stremio, but never for Jellyfin on 6.6.0. It is not intended for a stream you read in Stremio.
 
 **What to expect.** The label is a single line. Some clients wrap or truncate long labels, and others scroll them; the design was tested visually in one mobile Jellyfin client, where one- and two-line labels showed without visible truncation, but other clients and screen sizes were not tested and no universal rendering is claimed. Clients that never show a version picker may receive little or no benefit, and Findroid may be one of them. `PACK` is detected from the season and "complete" metadata StreamNZB exposes, so Anime batch releases whose names carry neither are not marked.
 
@@ -226,7 +226,7 @@ In short: **keep DraCuLa rules upstream-managed and layer your preferences on to
 
 The repository validates both generated profile variants, the Define Library, formatter artifacts, Vidhin synchronization and Anime tier integrity.
 
-Compatibility-sensitive behavior is also tested against a pinned revision of the real StreamNZB engine rather than being reimplemented locally. The current accepted baseline is **StreamNZB 6.5.0 / Jhin 0.8.0**.
+Compatibility-sensitive behavior is also tested against a pinned revision of the real StreamNZB engine rather than being reimplemented locally. The current accepted baseline is **StreamNZB 6.6.0 / Jhin 0.8.0**.
 
 A separate scheduled workflow checks the latest upstream StreamNZB release for early warning of compatibility regressions. That check is advisory and does not silently change the supported baseline.
 

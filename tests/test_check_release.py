@@ -170,10 +170,10 @@ assert counts == {
 }, f"unexpected baseline counts: {counts}"
 
 baseline = cr.load_compatibility_baseline()
-assert baseline["streamnzb_version"] == "6.5.0"
+assert baseline["streamnzb_version"] == "6.6.0"
 assert baseline["jhin_version"] == "0.8.0"
 assert baseline["jhin_version_go_mod"] == "0.8.0"
-assert baseline["streamnzb_sha"] == "63a37b614db9246cd65aec08e42b93a91e9068d0"
+assert baseline["streamnzb_sha"] == "43bd157da05e0b53742121af8d8d8cd6e71a9406"
 cr.check_compatibility_internal_consistency(baseline)  # must not raise
 
 print("PASS: load_current_counts / load_compatibility_baseline match the current stable baseline (6.0.1)")

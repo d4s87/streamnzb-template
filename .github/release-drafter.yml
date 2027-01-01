@@ -1,42 +1,47 @@
 name-template: 'DraCuLa StreamNZB Template $RESOLVED_VERSION'
 tag-template: '$RESOLVED_VERSION'
-change-template: '- $TITLE (#$NUMBER) @$AUTHOR'
+change-template: '- $CHANGE_TITLE ($CHANGE_REFERENCE) @$CHANGE_AUTHOR'
 
 categories:
   - title: 'Profiles and scoring'
-    labels:
-      - 'profiles'
+    when:
+      labels:
+        - 'profiles'
   - title: 'Formatter'
-    labels:
-      - 'formatter'
+    when:
+      labels:
+        - 'formatter'
   - title: 'Vidhin and Define Library'
-    labels:
-      - 'vidhin'
+    when:
+      labels:
+        - 'vidhin'
   - title: 'Validation and tests'
-    labels:
-      - 'tests'
+    when:
+      labels:
+        - 'tests'
   - title: 'Documentation'
-    labels:
-      - 'docs'
+    when:
+      labels:
+        - 'docs'
   - title: 'Automation and maintenance'
-    labels:
-      - 'automation'
-      - 'github-actions'
+    when:
+      labels:
+        - 'automation'
+        - 'github-actions'
 
-exclude-labels:
-  - 'skip-changelog'
-
-version-resolver:
-  major:
-    labels:
-      - 'major'
-  minor:
-    labels:
-      - 'minor'
-  patch:
-    labels:
-      - 'patch'
-  default: patch
+  - type: 'pre-exclude'
+    when:
+      label: 'skip-changelog'
+  - type: 'version-resolver'
+    semver-increment: 'major'
+    when:
+      label: 'major'
+  - type: 'version-resolver'
+    semver-increment: 'minor'
+    when:
+      label: 'minor'
+  - type: 'version-resolver'
+    semver-increment: 'patch'
 
 template: |
   ## What's Changed
